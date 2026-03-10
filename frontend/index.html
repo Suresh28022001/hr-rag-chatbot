@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HR Policy Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Variables ─────────────────────────────────────────────────────── */
+    :root {
+      --bg:       #0e0e0f;
+      --surface:  #161618;
+      --panel:    #1c1c1f;
+      --border:   #2a2a2e;
+      --accent:   #e8c547;
+      --accent2:  #5b8bf5;
+      --text:     #f0ede8;
+      --muted:    #7a7870;
+      --user-bg:  #1e2030;
+      --ai-bg:    #181a16;
+      --danger:   #e55c5c;
+      --success:  #5ce577;
+      --radius:   14px;
+      --mono:     "DM Mono", monospace;
+      --sans:     "Syne", sans-serif;
+      --shadow:   0 8px 32px rgba(0,0,0,.45);
+    }
+
+    /* ── Reset ─────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+    }
+
+    /* ── Sidebar ────────────────────────────────────────────────────────── */
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 28px 24px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .logo-text {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .logo-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      margin: 20px 16px;
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(232,197,71,.04);
+    }
+
+    .upload-zone input { display: none; }
+
+    .upload-icon {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    .upload-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .upload-hint {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .upload-btn {
+      margin-top: 12px;
+      width: 100%;
+      padding: 9px;
+      background: var(--accent);
+      color: #0e0e0f;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+
+    .upload-btn:hover { opacity: .85; }
+    .upload-btn:active { transform: scale(.97); }
+    .upload-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* Progress bar */
+    .progress-wrap {
+      display: none;
+      margin: 0 16px 12px;
+    }
+
+    .progress-wrap.active { display: block; }
+
+    .progress-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width .3s;
+    }
+
+    .progress-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 6px;
+    }
+
+    /* Documents list */
+    .docs-section {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 16px 16px;
+    }
+
+    .docs-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      font-family: var(--mono);
+      padding: 14px 0 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .doc-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--panel);
+      margin-bottom: 8px;
+      transition: background .15s;
+    }
+
+    .doc-item:hover { background: #222226; }
+
+    .doc-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .doc-info { flex: 1; min-width: 0; }
+
+    .doc-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+
+    .doc-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+
+    /* Sidebar footer */
+    .sidebar-footer {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .clear-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color .15s, color .15s;
+    }
+
+    .clear-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Main area ─────────────────────────────────────────────────────── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Top bar */
+    .topbar {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+    }
+
+    .topbar-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      display: inline-block;
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .4; }
+    }
+
+    .topbar-right {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    /* Chat window */
+    .chat-window {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 32px;
+      scroll-behavior: smooth;
+    }
+
+    .chat-window::-webkit-scrollbar { width: 5px; }
+    .chat-window::-webkit-scrollbar-track { background: transparent; }
+    .chat-window::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Empty state */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 16px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .empty-icon { font-size: 52px; opacity: .5; }
+
+    .empty-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      opacity: .6;
+    }
+
+    .empty-sub {
+      font-size: 13px;
+      font-family: var(--mono);
+      max-width: 320px;
+      line-height: 1.6;
+    }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 480px;
+      margin-top: 8px;
+    }
+
+    .suggestion-chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 99px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+
+    .suggestion-chip:hover {
+      border-color: var(--accent);
+      background: rgba(232,197,71,.06);
+    }
+
+    /* Messages */
+    .message {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 24px;
+      animation: fadeUp .25s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .message.user  .avatar { background: var(--accent2); color: #fff; }
+    .message.ai    .avatar { background: var(--accent); color: #0e0e0f; }
+
+    .bubble {
+      max-width: 68%;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      font-size: 14.5px;
+      line-height: 1.65;
+      position: relative;
+    }
+
+    .message.user .bubble {
+      background: var(--user-bg);
+      border: 1px solid #2a3050;
+      border-top-right-radius: 4px;
+    }
+
+    .message.ai .bubble {
+      background: var(--ai-bg);
+      border: 1px solid var(--border);
+      border-top-left-radius: 4px;
+    }
+
+    .bubble p { margin: 0 0 8px; }
+    .bubble p:last-child { margin-bottom: 0; }
+
+    /* Typing cursor */
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--accent);
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: blink .7s step-end infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0; }
+    }
+
+    /* Timestamp */
+    .msg-time {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 6px;
+      text-align: right;
+    }
+
+    .message.user .msg-time { text-align: right; }
+    .message.ai   .msg-time { text-align: left; }
+
+    /* Input area */
+    .input-area {
+      padding: 20px 32px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px 10px 16px;
+      transition: border-color .2s;
+    }
+
+    .input-row:focus-within { border-color: var(--accent); }
+
+    #question-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14.5px;
+      line-height: 1.5;
+      resize: none;
+      min-height: 24px;
+      max-height: 120px;
+      padding: 2px 0;
+    }
+
+    #question-input::placeholder { color: var(--muted); }
+
+    .send-btn {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: opacity .15s, transform .1s;
+      color: #0e0e0f;
+      font-size: 18px;
+    }
+
+    .send-btn:hover  { opacity: .85; }
+    .send-btn:active { transform: scale(.93); }
+    .send-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+    .input-hint {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    /* Toast notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 9999;
+    }
+
+    .toast {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-family: var(--mono);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: slideIn .25s ease;
+      box-shadow: var(--shadow);
+      max-width: 320px;
+    }
+
+    .toast.success { border-left: 3px solid var(--success); }
+    .toast.error   { border-left: 3px solid var(--danger); }
+    .toast.info    { border-left: 3px solid var(--accent2); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Scrollbar for docs */
+    .docs-section::-webkit-scrollbar { width: 4px; }
+    .docs-section::-webkit-scrollbar-track { background: transparent; }
+    .docs-section::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Sidebar ─────────────────────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <div class="logo-icon">📋</div>
+      <div>
+        <div class="logo-text">HR Assist</div>
+        <div class="logo-sub">Policy Intelligence</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload zone -->
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="file-input" accept=".pdf" />
+    <div class="upload-icon">📄</div>
+    <span class="upload-label">Upload HR Document</span>
+    <span class="upload-hint">PDF files only · drag & drop</span>
+    <button class="upload-btn" id="upload-btn">Select & Upload</button>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="progress-label" id="progress-label">Processing…</div>
+  </div>
+
+  <!-- Documents -->
+  <div class="docs-section">
+    <div class="docs-title">Indexed Documents</div>
+    <div id="docs-list">
+      <div style="font-size:12px;color:var(--muted);font-family:var(--mono);padding:8px 0">
+        No documents yet.
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-footer">
+    <span id="chunk-count">0 chunks indexed</span>
+    <button class="clear-btn" id="clear-memory-btn" title="Clear conversation memory">clear memory</button>
+  </div>
+</aside>
+
+<!-- ── Main ────────────────────────────────────────────────────────────────── -->
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-title">
+      <span class="status-dot"></span>HR Policy Assistant
+    </div>
+    <div class="topbar-right" id="model-label">stepfun/step-3.5-flash · RAG</div>
+  </div>
+
+  <div class="chat-window" id="chat-window">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">💬</div>
+      <div class="empty-title">Ask anything about HR policy</div>
+      <div class="empty-sub">Upload PDF documents on the left, then ask questions. Responses are sourced directly from your uploaded documents.</div>
+      <div class="suggestions">
+        <div class="suggestion-chip" onclick="useQuestion('What is the maternity leave policy?')">Maternity leave</div>
+        <div class="suggestion-chip" onclick="useQuestion('How many vacation days do employees get?')">Vacation days</div>
+        <div class="suggestion-chip" onclick="useQuestion('What is the work from home policy?')">Remote work</div>
+        <div class="suggestion-chip" onclick="useQuestion('How does the performance review process work?')">Performance review</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-row">
+      <textarea
+        id="question-input"
+        placeholder="Ask a question about HR policies…"
+        rows="1"
+      ></textarea>
+      <button class="send-btn" id="send-btn" title="Send">➤</button>
+    </div>
+    <div class="input-hint">Enter to send · Shift+Enter for new line</div>
+  </div>
+</main>
+
+<!-- Toasts -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+  /* ── Config ──────────────────────────────────────────────────────────────── */
+  const API = '';   // empty = same origin; set to 'http://localhost:8000' for dev
+
+  /* ── DOM refs ─────────────────────────────────────────────────────────────── */
+  const chatWindow    = document.getElementById('chat-window');
+  const emptyState    = document.getElementById('empty-state');
+  const questionInput = document.getElementById('question-input');
+  const sendBtn       = document.getElementById('send-btn');
+  const uploadZone    = document.getElementById('upload-zone');
+  const fileInput     = document.getElementById('file-input');
+  const uploadBtn     = document.getElementById('upload-btn');
+  const docsList      = document.getElementById('docs-list');
+  const chunkCount    = document.getElementById('chunk-count');
+  const progressWrap  = document.getElementById('progress-wrap');
+  const progressFill  = document.getElementById('progress-fill');
+  const progressLabel = document.getElementById('progress-label');
+  const clearMemBtn   = document.getElementById('clear-memory-btn');
+  const toastContainer= document.getElementById('toast-container');
+
+  let isStreaming = false;
+
+  /* ── Toast ─────────────────────────────────────────────────────────────── */
+  function toast(msg, type = 'info', duration = 3500) {
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span> ${msg}`;
+    toastContainer.appendChild(el);
+    setTimeout(() => el.remove(), duration);
+  }
+
+  /* ── Auto-resize textarea ──────────────────────────────────────────────── */
+  questionInput.addEventListener('input', () => {
+    questionInput.style.height = 'auto';
+    questionInput.style.height = Math.min(questionInput.scrollHeight, 120) + 'px';
+  });
+
+  /* ── Enter to send ─────────────────────────────────────────────────────── */
+  questionInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  sendBtn.addEventListener('click', sendMessage);
+
+  /* ── Suggestion chips ──────────────────────────────────────────────────── */
+  function useQuestion(q) {
+    questionInput.value = q;
+    questionInput.focus();
+  }
+
+  /* ── Format timestamp ──────────────────────────────────────────────────── */
+  function fmt(d = new Date()) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  /* ── Append user message ───────────────────────────────────────────────── */
+  function appendUserMessage(text) {
+    emptyState.style.display = 'none';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'message user';
+    wrap.innerHTML = `
+      <div>
+        <div class="bubble">${escapeHtml(text)}</div>
+        <div class="msg-time">${fmt()}</div>
+      </div>
+      <div class="avatar">U</div>
+    `;
+    chatWindow.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+
+  /* ── Append AI message (streaming) ────────────────────────────────────── */
+  function appendAIMessage() {
+    const wrap = document.createElement('div');
+    wrap.className = 'message ai';
+    wrap.innerHTML = `
+      <div class="avatar">AI</div>
+      <div>
+        <div class="bubble" id="streaming-bubble"><span class="cursor"></span></div>
+        <div class="msg-time" id="streaming-time"></div>
+      </div>
+    `;
+    chatWindow.appendChild(wrap);
+    scrollBottom();
+    return {
+      bubble: wrap.querySelector('#streaming-bubble'),
+      time:   wrap.querySelector('#streaming-time'),
+    };
+  }
+
+  /* ── Escape HTML ───────────────────────────────────────────────────────── */
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  /* ── Scroll to bottom ──────────────────────────────────────────────────── */
+  function scrollBottom() {
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+  }
+
+  /* ── Send message ──────────────────────────────────────────────────────── */
+  async function sendMessage() {
+    const question = questionInput.value.trim();
+    if (!question || isStreaming) return;
+
+    isStreaming = true;
+    sendBtn.disabled = true;
+    questionInput.value = '';
+    questionInput.style.height = 'auto';
+
+    appendUserMessage(question);
+    const { bubble, time } = appendAIMessage();
+
+    let fullText = '';
+    bubble.innerHTML = '<span class="cursor"></span>';
+
+    try {
+      const res = await fetch(`${API}/chat`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ question }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Chat request failed');
+      }
+
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        fullText += chunk;
+
+        // Render with live cursor
+        bubble.innerHTML = escapeHtml(fullText) + '<span class="cursor"></span>';
+        scrollBottom();
+      }
+
+      // Finalise — remove cursor, render formatted text
+      bubble.innerHTML = formatAIText(fullText);
+      time.textContent = fmt();
+
+    } catch (err) {
+      bubble.innerHTML = `<span style="color:var(--danger)">⚠️ ${escapeHtml(err.message)}</span>`;
+      toast(err.message, 'error');
+    } finally {
+      isStreaming = false;
+      sendBtn.disabled = false;
+      questionInput.focus();
+      scrollBottom();
+    }
+  }
+
+  /* ── Minimal markdown → HTML ───────────────────────────────────────────── */
+  function formatAIText(text) {
+    return escapeHtml(text)
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/\n{2,}/g, '</p><p>')
+      .replace(/\n/g, '<br>')
+      .replace(/^/, '<p>')
+      .replace(/$/, '</p>');
+  }
+
+  /* ── Document upload ───────────────────────────────────────────────────── */
+  uploadBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+
+  uploadZone.addEventListener('click', () => fileInput.click());
+
+  uploadZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadZone.classList.add('drag-over');
+  });
+
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+
+  uploadZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f) uploadFile(f);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) uploadFile(fileInput.files[0]);
+  });
+
+  async function uploadFile(file) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      toast('Only PDF files are supported.', 'error');
+      return;
+    }
+
+    uploadBtn.disabled = true;
+    progressWrap.classList.add('active');
+    progressFill.style.width = '0%';
+    progressLabel.textContent = 'Uploading…';
+
+    // Fake progress while waiting
+    let fakeProgress = 0;
+    const fakeTimer = setInterval(() => {
+      fakeProgress = Math.min(fakeProgress + 4, 85);
+      progressFill.style.width = fakeProgress + '%';
+    }, 120);
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+      const res  = await fetch(`${API}/upload`, { method: 'POST', body: form });
+      const data = await res.json();
+
+      clearInterval(fakeTimer);
+
+      if (!res.ok) throw new Error(data.detail || 'Upload failed');
+
+      progressFill.style.width = '100%';
+      progressLabel.textContent = `✅ ${data.chunks_stored} chunks indexed`;
+      toast(`"${file.name}" uploaded — ${data.chunks_stored} chunks indexed`, 'success');
+
+      await loadDocuments();
+      setTimeout(() => progressWrap.classList.remove('active'), 2500);
+    } catch (err) {
+      clearInterval(fakeTimer);
+      progressLabel.textContent = `❌ ${err.message}`;
+      toast(err.message, 'error');
+      setTimeout(() => progressWrap.classList.remove('active'), 3000);
+    } finally {
+      uploadBtn.disabled = false;
+      fileInput.value = '';
+    }
+  }
+
+  /* ── Load documents ────────────────────────────────────────────────────── */
+  async function loadDocuments() {
+    try {
+      const [docsRes, healthRes] = await Promise.all([
+        fetch(`${API}/documents`),
+        fetch(`${API}/health`),
+      ]);
+      const docs   = await docsRes.json();
+      const health = await healthRes.json();
+
+      chunkCount.textContent = `${health.chroma_chunks || 0} chunks indexed`;
+
+      if (!docs.length) {
+        docsList.innerHTML = '<div style="font-size:12px;color:var(--muted);font-family:var(--mono);padding:8px 0">No documents yet.</div>';
+        return;
+      }
+
+      docsList.innerHTML = docs.map(d => `
+        <div class="doc-item">
+          <div class="doc-icon">📄</div>
+          <div class="doc-info">
+            <div class="doc-name" title="${escapeHtml(d.document_name)}">${escapeHtml(d.document_name)}</div>
+            <div class="doc-meta">${d.chunk_count} chunks · ${new Date(d.upload_date).toLocaleDateString()}</div>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      // server not running yet — silently ignore
+    }
+  }
+
+  /* ── Clear memory ──────────────────────────────────────────────────────── */
+  clearMemBtn.addEventListener('click', async () => {
+    try {
+      await fetch(`${API}/memory`, { method: 'DELETE' });
+      toast('Conversation memory cleared.', 'info');
+    } catch (e) {
+      toast('Could not clear memory.', 'error');
+    }
+  });
+
+  /* ── Init ──────────────────────────────────────────────────────────────── */
+  loadDocuments();
+  setInterval(loadDocuments, 30000);   // refresh every 30 s
+</script>
+</body>
+</html>
