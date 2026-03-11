@@ -285,6 +285,144 @@ async def delete_session(session_id: int, db: AsyncSession = Depends(get_db),
     return {"message": "Session deleted."}
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# EVALUATE  /evaluate/*  (any authenticated user)
+# ═══════════════════════════════════════════════════════════════════════════════
+class RetrieveIn(BaseModel):
+    question: str
+    top_k: int = 5
+
+class EvalIn(BaseModel):
+    question:        str
+    expected_answer: str
+    top_k:           int = 5
+
+
+@app.post("/evaluate/retrieve", tags=["Evaluate"])
+async def eval_retrieve(body: RetrieveIn, user: User = Depends(require_any)):
+    """
+    Return the top-k chunks ChromaDB would retrieve for a question.
+    Used by run_eval.py and the dashboard.
+    """
+    hits = get_vector_store().search(body.question, top_k=body.top_k)
+    return {
+        "question":    body.question,
+        "total_chunks":get_vector_store().count(),
+        "hits":        hits,
+    }
+
+
+@app.post("/evaluate/score", tags=["Evaluate"])
+async def eval_score(body: EvalIn, user: User = Depends(require_any)):
+    """
+    Full evaluation of one question:
+    Retrieve → generate answer → score all 8 metrics → return results.
+    """
+    import sys, os
+    eval_dir = os.path.join(os.path.dirname(__file__), "..", "eval")
+    if eval_dir not in sys.path:
+        sys.path.insert(0, eval_dir)
+
+    from evaluator import EvalSample, evaluate_sample
+
+    # Retrieve
+    hits      = get_vector_store().search(body.question, top_k=body.top_k)
+    chunks    = [h["text"]     for h in hits]
+    distances = [h["distance"] for h in hits]
+
+    # Generate answer
+    from llm_client import stream_llm_response
+    from memory     import SessionMemory
+    mem     = SessionMemory()
+    history = mem.history_str()
+    tokens  = []
+    async for token in stream_llm_response(body.question, hits, history, body.question):
+        tokens.append(token)
+    answer = "".join(tokens)
+
+    # Score
+    sample = EvalSample(
+        question=body.question,
+        expected_answer=body.expected_answer,
+        retrieved_chunks=chunks,
+        generated_answer=answer,
+        chunk_distances=distances,
+    )
+    result = evaluate_sample(sample)
+
+    return {
+        "question":        result.question,
+        "expected_answer": result.expected_answer,
+        "generated_answer":result.generated_answer,
+        "rag_score":       result.rag_score,
+        "passed":          result.passed,
+        "metrics":         [{"name": m.name, "score": m.score, "explanation": m.explanation}
+                            for m in result.metrics],
+        "retrieved_chunks":result.retrieved_chunks,
+        "chunk_distances": result.chunk_distances,
+    }
+
+
+@app.post("/evaluate/batch", tags=["Evaluate"])
+async def eval_batch(user: User = Depends(require_any)):
+    """
+    Run all test cases from test_cases.json and return aggregate results.
+    """
+    import sys, os, json as _json
+    eval_dir  = os.path.join(os.path.dirname(__file__), "..", "eval")
+    test_file = os.path.join(eval_dir, "test_cases.json")
+    if eval_dir not in sys.path:
+        sys.path.insert(0, eval_dir)
+
+    if not os.path.exists(test_file):
+        raise HTTPException(404, "test_cases.json not found in eval/ folder.")
+
+    with open(test_file) as f:
+        data = _json.load(f)
+
+    from evaluator import EvalSample, evaluate_sample, PASS_THRESHOLD
+    from llm_client import stream_llm_response
+    from memory     import SessionMemory
+
+    results = []
+    for tc in data["test_cases"]:
+        hits      = get_vector_store().search(tc["question"], top_k=5)
+        chunks    = [h["text"]     for h in hits]
+        distances = [h["distance"] for h in hits]
+        mem       = SessionMemory()
+        tokens    = []
+        async for token in stream_llm_response(tc["question"], hits, mem.history_str(), tc["question"]):
+            tokens.append(token)
+        answer = "".join(tokens)
+
+        sample = EvalSample(
+            question=tc["question"],
+            expected_answer=tc["expected_answer"],
+            retrieved_chunks=chunks,
+            generated_answer=answer,
+            chunk_distances=distances,
+        )
+        r = evaluate_sample(sample)
+        results.append({
+            "id":              tc["id"],
+            "category":        tc.get("category", ""),
+            "question":        r.question,
+            "expected_answer": r.expected_answer,
+            "generated_answer":r.generated_answer,
+            "rag_score":       r.rag_score,
+            "passed":          r.passed,
+            "metrics":         [{"name": m.name, "score": m.score, "explanation": m.explanation}
+                                for m in r.metrics],
+            "retrieved_chunks":r.retrieved_chunks,
+            "chunk_distances": r.chunk_distances,
+        })
+
+    passed   = sum(1 for r in results if r["passed"])
+    avg      = round(sum(r["rag_score"] for r in results) / len(results), 3) if results else 0
+    return {"total": len(results), "passed": passed, "avg_rag_score": avg,
+            "pass_threshold": PASS_THRESHOLD, "results": results}
+
+
 # ── Misc ──────────────────────────────────────────────────────────────────────
 @app.get("/health", tags=["Misc"])
 async def health():
