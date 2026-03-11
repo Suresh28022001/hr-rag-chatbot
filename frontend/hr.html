@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HR Assist — HR Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0c0e; --surface: #131416; --panel: #1a1b1e; --border: #242528;
+      --accent: #e8c547; --accent2: #5b8bf5; --text: #f0ede8; --muted: #6e6c68;
+      --danger: #e55c5c; --success: #4fcf70; --hr-accent: #e87847;
+      --sans: "Syne", sans-serif; --mono: "DM Mono", monospace; --r: 13px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); display: flex; height: 100vh; }
+
+    /* ── Left nav ──────────────────────────────────────────── */
+    .nav {
+      width: 64px; flex-shrink: 0;
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 14px 0; gap: 6px;
+    }
+    .nav-logo { width: 38px; height: 38px; background: var(--hr-accent); border-radius: 10px; display: grid; place-items: center; font-size: 18px; margin-bottom: 10px; }
+    .nav-btn {
+      width: 44px; height: 44px; border-radius: 11px; border: none;
+      background: none; cursor: pointer; display: grid; place-items: center;
+      font-size: 20px; color: var(--muted); transition: background .15s, color .15s;
+      position: relative;
+    }
+    .nav-btn:hover { background: var(--panel); color: var(--text); }
+    .nav-btn.active { background: rgba(232,120,71,.15); color: var(--hr-accent); }
+    .nav-tooltip {
+      position: absolute; left: 54px; top: 50%; transform: translateY(-50%);
+      background: #2a2b2f; color: var(--text); padding: 5px 10px;
+      border-radius: 7px; font-size: 12px; font-family: var(--mono);
+      white-space: nowrap; pointer-events: none; opacity: 0;
+      transition: opacity .15s; z-index: 100;
+    }
+    .nav-btn:hover .nav-tooltip { opacity: 1; }
+    .nav-spacer { flex: 1; }
+    .nav-user { width: 36px; height: 36px; border-radius: 9px; background: var(--hr-accent); display: grid; place-items: center; font-weight: 800; font-size: 14px; cursor: pointer; }
+
+    /* ── Panels ─────────────────────────────────────────────── */
+    .panel-area { flex: 1; display: flex; overflow: hidden; }
+
+    .view { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .view.active { display: flex; }
+
+    /* ── Topbar ────────────────────────────────────────────── */
+    .topbar {
+      height: 58px; padding: 0 28px; border-bottom: 1px solid var(--border);
+      background: var(--surface); display: flex; align-items: center;
+      justify-content: space-between; flex-shrink: 0;
+    }
+    .topbar-title { font-size: 16px; font-weight: 800; letter-spacing: -.03em; display: flex; align-items: center; gap: 8px; }
+    .hr-badge { background: rgba(232,120,71,.15); color: var(--hr-accent); padding: 3px 10px; border-radius: 99px; font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+    .logout-btn { background: none; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 7px; font-family: var(--mono); font-size: 11px; cursor: pointer; transition: all .15s; }
+    .logout-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Upload view ─────────────────────────────────────── */
+    .upload-view-body { flex: 1; overflow-y: auto; padding: 32px; }
+    .section-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-family: var(--mono); margin-bottom: 18px; }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border); border-radius: 16px; padding: 48px 32px;
+      text-align: center; cursor: pointer; transition: border-color .2s, background .2s;
+      max-width: 600px; margin: 0 auto 32px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--hr-accent); background: rgba(232,120,71,.04); }
+    .drop-zone input { display: none; }
+    .drop-icon { font-size: 44px; margin-bottom: 14px; }
+    .drop-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; letter-spacing: -.02em; }
+    .drop-sub { font-size: 13px; color: var(--muted); font-family: var(--mono); margin-bottom: 18px; line-height: 1.6; }
+    .file-types { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+    .ft-badge { background: var(--panel); border: 1px solid var(--border); padding: 4px 12px; border-radius: 99px; font-size: 12px; font-family: var(--mono); color: var(--muted); }
+    .upload-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--hr-accent); color: #fff; border: none; border-radius: 10px;
+      padding: 12px 28px; font-family: var(--sans); font-size: 14px; font-weight: 800;
+      cursor: pointer; transition: opacity .15s, transform .1s;
+    }
+    .upload-btn:hover { opacity: .88; } .upload-btn:active { transform: scale(.97); }
+    .upload-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* Progress */
+    .progress-card { max-width: 600px; margin: 0 auto 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 18px 20px; display: none; }
+    .progress-card.active { display: block; }
+    .progress-file { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--hr-accent); border-radius: 3px; transition: width .3s; }
+    .progress-status { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 7px; }
+
+    /* ── Documents table ──────────────────────────────────── */
+    .docs-table-wrap { max-width: 800px; margin: 0 auto; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      text-align: left; font-size: 11px; font-family: var(--mono);
+      text-transform: uppercase; letter-spacing: .07em; color: var(--muted);
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+    }
+    tbody tr { transition: background .12s; }
+    tbody tr:hover { background: var(--panel); }
+    tbody td { padding: 13px 14px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.04); vertical-align: middle; }
+    .file-type-badge { display: inline-flex; align-items: center; gap: 5px; background: var(--panel); border: 1px solid var(--border); padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); color: var(--muted); }
+    .chunk-count { font-family: var(--mono); font-size: 12px; color: var(--accent2); }
+    .delete-doc-btn { background: none; border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 7px; font-family: var(--mono); font-size: 11px; cursor: pointer; transition: all .15s; }
+    .delete-doc-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Stats row ────────────────────────────────────────── */
+    .stats-row { display: flex; gap: 16px; max-width: 600px; margin: 0 auto 28px; }
+    .stat-card { flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 18px 20px; }
+    .stat-val { font-size: 28px; font-weight: 800; letter-spacing: -.04em; }
+    .stat-label { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 4px; text-transform: uppercase; letter-spacing: .06em; }
+
+    /* ── Chat view (same as chat.html embedded) ─────────────── */
+    .chat-split { flex: 1; display: flex; overflow: hidden; }
+    .chat-sessions-panel { width: 250px; flex-shrink: 0; border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+    .chat-sess-head { padding: 14px; border-bottom: 1px solid var(--border); }
+    .new-chat-btn { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px; background: rgba(232,120,71,.1); border: 1.5px dashed rgba(232,120,71,.4); border-radius: 9px; cursor: pointer; font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--hr-accent); transition: background .2s; width: 100%; }
+    .new-chat-btn:hover { background: rgba(232,120,71,.17); }
+    .chat-sess-list { flex: 1; overflow-y: auto; padding: 8px; }
+    .chat-sess-list::-webkit-scrollbar { width: 3px; }
+    .chat-sess-list::-webkit-scrollbar-thumb { background: var(--border); }
+    .c-sess-item { padding: 10px 11px; border-radius: 9px; cursor: pointer; margin-bottom: 3px; transition: background .12s; border: 1px solid transparent; position: relative; }
+    .c-sess-item:hover { background: var(--panel); }
+    .c-sess-item.active { background: var(--panel); border-color: rgba(232,120,71,.25); }
+    .c-sess-title { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+    .c-sess-prev { font-size: 11px; color: var(--muted); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .c-sess-meta { display: flex; justify-content: space-between; margin-top: 4px; }
+    .c-sess-time { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+    .c-sess-del { position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; border-radius: 5px; background: none; border: none; cursor: pointer; color: var(--muted); font-size: 12px; display: none; place-items: center; }
+    .c-sess-item:hover .c-sess-del { display: grid; }
+    .c-sess-del:hover { color: var(--danger); }
+
+    .chat-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .chat-win { flex: 1; overflow-y: auto; padding: 24px 28px; scroll-behavior: smooth; }
+    .chat-win::-webkit-scrollbar { width: 4px; }
+    .chat-win::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .c-msg { display: flex; gap: 10px; margin-bottom: 20px; animation: fadeUp .2s ease both; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(7px)} to{opacity:1;transform:translateY(0)} }
+    .c-msg.user { flex-direction: row-reverse; }
+    .c-avatar { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; display: grid; place-items: center; font-size: 14px; font-weight: 800; }
+    .c-msg.user .c-avatar { background: var(--hr-accent); color: #fff; font-size: 16px; }
+    .c-msg.ai   .c-avatar { background: var(--accent); color: #0b0c0e; font-size: 11px; }
+    .c-bubble { max-width: 66%; padding: 12px 15px; border-radius: 12px; font-size: 13.5px; line-height: 1.68; }
+    .c-msg.user .c-bubble { background: #1f1812; border: 1px solid rgba(232,120,71,.2); border-top-right-radius: 3px; }
+    .c-msg.ai   .c-bubble { background: #161816; border: 1px solid var(--border); border-top-left-radius: 3px; }
+    .c-bubble p { margin: 0 0 6px; } .c-bubble p:last-child { margin: 0; }
+    .c-time { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 4px; }
+    .c-msg.user .c-time { text-align: right; }
+    .cursor { display: inline-block; width: 2px; height: 1em; background: var(--accent); margin-left: 2px; vertical-align: middle; animation: blink .65s step-end infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .chat-input-area { padding: 14px 20px 18px; border-top: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+    .chat-input-row { display: flex; gap: 9px; align-items: flex-end; background: var(--panel); border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 10px 8px 14px; transition: border-color .2s; }
+    .chat-input-row:focus-within { border-color: var(--hr-accent); }
+    #hr-q { flex: 1; background: none; border: none; outline: none; color: var(--text); font-family: var(--sans); font-size: 13.5px; line-height: 1.5; resize: none; min-height: 22px; max-height: 100px; padding: 2px 0; }
+    #hr-q::placeholder { color: var(--muted); }
+    .hr-send-btn { width: 34px; height: 34px; border-radius: 8px; background: var(--hr-accent); border: none; cursor: pointer; display: grid; place-items: center; flex-shrink: 0; transition: opacity .15s, transform .1s; color: #fff; font-size: 16px; }
+    .hr-send-btn:hover { opacity: .85; } .hr-send-btn:active { transform: scale(.9); } .hr-send-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+    .c-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 10px; color: var(--muted); text-align: center; }
+    .c-empty-icon { font-size: 40px; opacity: .35; }
+    .c-empty-title { font-size: 16px; font-weight: 700; color: var(--text); opacity: .5; }
+
+    /* Toast */
+    .toasts { position: fixed; bottom: 22px; right: 22px; display: flex; flex-direction: column; gap: 7px; z-index: 9999; }
+    .toast { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 10px 14px; font-size: 12px; font-family: var(--mono); animation: slideIn .2s ease; }
+    .toast.error { border-left: 3px solid var(--danger); }
+    .toast.ok    { border-left: 3px solid var(--success); }
+    @keyframes slideIn { from{opacity:0;transform:translateX(14px)} to{opacity:1;transform:translateX(0)} }
+  </style>
+</head>
+<body>
+
+<!-- ── Left nav ─────────────────────────────────────────────────── -->
+<nav class="nav">
+  <div class="nav-logo">🏢</div>
+  <button class="nav-btn active" id="nav-upload" onclick="showView('upload')">
+    📤<span class="nav-tooltip">Documents</span>
+  </button>
+  <button class="nav-btn" id="nav-chat" onclick="showView('chat')">
+    💬<span class="nav-tooltip">Chat</span>
+  </button>
+  <div class="nav-spacer"></div>
+  <div class="nav-user" id="nav-user" title="HR User" onclick="logout()">H</div>
+</nav>
+
+<!-- ── Panel area ────────────────────────────────────────────────── -->
+<div class="panel-area">
+
+  <!-- ── Upload / Documents view ─────────────────────────────── -->
+  <div class="view active" id="view-upload">
+    <div class="topbar">
+      <div class="topbar-title">
+        Document Management
+        <span class="hr-badge">HR Only</span>
+      </div>
+      <button class="logout-btn" onclick="logout()">Sign Out</button>
+    </div>
+
+    <div class="upload-view-body">
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-val" id="stat-docs">—</div>
+          <div class="stat-label">Documents</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-chunks">—</div>
+          <div class="stat-label">Indexed Chunks</div>
+        </div>
+      </div>
+
+      <!-- Drop zone -->
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept=".pdf,.docx,.txt,.xlsx" multiple />
+        <div class="drop-icon">📁</div>
+        <div class="drop-title">Upload HR Documents</div>
+        <div class="drop-sub">Drag &amp; drop files here, or click to browse.<br>Supports multiple files at once.</div>
+        <div class="file-types">
+          <span class="ft-badge">📄 PDF</span>
+          <span class="ft-badge">📝 DOCX</span>
+          <span class="ft-badge">📃 TXT</span>
+          <span class="ft-badge">📊 XLSX</span>
+        </div>
+        <button class="upload-btn" id="upload-btn" onclick="document.getElementById('file-input').click();event.stopPropagation()">
+          📤 Select Files
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-card" id="progress-card">
+        <div class="progress-file" id="progress-file">📄 Uploading…</div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="progress-status" id="progress-status">Processing…</div>
+      </div>
+
+      <!-- Documents table -->
+      <div class="docs-table-wrap">
+        <div class="section-title">Indexed Documents</div>
+        <table id="docs-table">
+          <thead>
+            <tr>
+              <th>Document</th>
+              <th>Type</th>
+              <th>Chunks</th>
+              <th>Uploaded</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="docs-tbody">
+            <tr><td colspan="5" style="color:var(--muted);font-family:var(--mono);font-size:12px;padding:20px 14px">No documents yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Chat view ────────────────────────────────────────────── -->
+  <div class="view" id="view-chat">
+    <div class="topbar">
+      <div class="topbar-title">
+        <span style="width:7px;height:7px;border-radius:50%;background:var(--success);animation:pulse 2s infinite;display:inline-block"></span>
+        HR Chat
+        <span class="hr-badge">HR Staff</span>
+      </div>
+      <div id="hr-session-title" style="font-size:13px;color:var(--muted);font-family:var(--mono)">No session</div>
+    </div>
+
+    <div class="chat-split">
+      <!-- Sessions sidebar -->
+      <div class="chat-sessions-panel">
+        <div class="chat-sess-head">
+          <button class="new-chat-btn" onclick="hrNewChat()">＋ New Chat</button>
+        </div>
+        <div class="chat-sess-list" id="hr-sess-list">
+          <div style="padding:10px;font-size:12px;color:var(--muted);font-family:var(--mono)">Loading…</div>
+        </div>
+      </div>
+
+      <!-- Chat main -->
+      <div class="chat-main">
+        <div class="chat-win" id="hr-chat-win">
+          <div class="c-empty">
+            <div class="c-empty-icon">💬</div>
+            <div class="c-empty-title">Start a conversation</div>
+          </div>
+        </div>
+        <div class="chat-input-area">
+          <div class="chat-input-row">
+            <textarea id="hr-q" placeholder="Ask about HR policies…" rows="1"></textarea>
+            <button class="hr-send-btn" id="hr-send-btn" onclick="hrSend()">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /panel-area -->
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+  const API = '';
+  let token       = localStorage.getItem('hr_token');
+  let currentUser = JSON.parse(localStorage.getItem('hr_user') || 'null');
+
+  if (!token || !currentUser) { window.location.href = '/app/index.html'; }
+  if (currentUser?.role !== 'hr') { window.location.href = '/app/chat.html'; }
+
+  document.getElementById('nav-user').textContent = (currentUser?.username || 'H')[0].toUpperCase();
+
+  const authH = () => ({ 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' });
+
+  // ── Toast ──────────────────────────────────────────────────────────
+  function toast(msg, type = 'ok') {
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = msg;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  // ── View switching ─────────────────────────────────────────────────
+  function showView(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`view-${name}`).classList.add('active');
+    document.getElementById(`nav-${name}`).classList.add('active');
+    if (name === 'chat') loadHrSessions();
+  }
+
+  // ── Upload ─────────────────────────────────────────────────────────
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) uploadFiles(Array.from(e.dataTransfer.files));
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length) uploadFiles(Array.from(fileInput.files));
+  });
+
+  async function uploadFiles(files) {
+    const allowed = ['.pdf','.docx','.txt','.xlsx'];
+    const valid   = files.filter(f => allowed.some(ext => f.name.toLowerCase().endsWith(ext)));
+    if (!valid.length) { toast('No supported files selected.', 'error'); return; }
+
+    document.getElementById('upload-btn').disabled = true;
+    const card = document.getElementById('progress-card');
+    const fill = document.getElementById('progress-fill');
+    const status = document.getElementById('progress-status');
+    const fileLabel = document.getElementById('progress-file');
+    card.classList.add('active');
+
+    for (let i = 0; i < valid.length; i++) {
+      const file = valid[i];
+      fileLabel.textContent = `📄 ${file.name} (${i+1}/${valid.length})`;
+      fill.style.width = '0%'; status.textContent = 'Uploading…';
+
+      let fake = 0;
+      const timer = setInterval(() => { fake = Math.min(fake + 5, 80); fill.style.width = fake + '%'; }, 100);
+
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const res  = await fetch(`${API}/hr/upload`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: form,
+        });
+        const data = await res.json();
+        clearInterval(timer);
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        fill.style.width = '100%';
+        status.textContent = `✅ ${data.chunks_stored} chunks indexed`;
+        toast(`"${file.name}" → ${data.chunks_stored} chunks`, 'ok');
+      } catch (err) {
+        clearInterval(timer);
+        fill.style.width = '0%';
+        status.textContent = `❌ ${err.message}`;
+        toast(err.message, 'error');
+      }
+      await new Promise(r => setTimeout(r, 500));
+    }
+
+    setTimeout(() => { card.classList.remove('active'); }, 2000);
+    document.getElementById('upload-btn').disabled = false;
+    fileInput.value = '';
+    await loadDocuments();
+  }
+
+  // ── Documents ──────────────────────────────────────────────────────
+  const TYPE_ICONS = { PDF:'📄', 'Word Document':'📝', 'Plain Text':'📃', 'Excel Spreadsheet':'📊' };
+
+  async function loadDocuments() {
+    try {
+      const [docsRes, healthRes] = await Promise.all([
+        fetch(`${API}/hr/documents`, { headers: authH() }),
+        fetch(`${API}/health`),
+      ]);
+      const docs   = await docsRes.json();
+      const health = await healthRes.json();
+
+      document.getElementById('stat-docs').textContent   = docs.length;
+      document.getElementById('stat-chunks').textContent = health.chroma_chunks || 0;
+
+      const tbody = document.getElementById('docs-tbody');
+      if (!docs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);font-family:var(--mono);font-size:12px;padding:20px 14px">No documents yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = docs.map(d => `
+        <tr>
+          <td style="font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(d.document_name)}">${esc(d.document_name)}</td>
+          <td><span class="file-type-badge">${TYPE_ICONS[d.file_type] || '📄'} ${esc(d.file_type)}</span></td>
+          <td><span class="chunk-count">${d.chunk_count}</span></td>
+          <td style="font-family:var(--mono);font-size:11px;color:var(--muted)">${new Date(d.upload_date).toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'})}</td>
+          <td><button class="delete-doc-btn" onclick="deleteDoc(${d.id},'${esc(d.document_name)}')">Delete</button></td>
+        </tr>
+      `).join('');
+    } catch (e) { /* server not ready */ }
+  }
+
+  async function deleteDoc(id, name) {
+    if (!confirm(`Delete "${name}" and remove all its indexed chunks?`)) return;
+    try {
+      const res = await fetch(`${API}/hr/documents/${id}`, { method: 'DELETE', headers: authH() });
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+      toast(`"${name}" deleted.`, 'ok');
+      await loadDocuments();
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  // ── HR Chat ────────────────────────────────────────────────────────
+  let hrSessionId = null;
+  let hrStreaming  = false;
+  let hrSessions   = [];
+
+  async function loadHrSessions() {
+    try {
+      const res = await fetch(`${API}/chat/sessions`, { headers: authH() });
+      hrSessions = await res.json();
+      renderHrSessions();
+    } catch { }
+  }
+
+  function renderHrSessions() {
+    const list = document.getElementById('hr-sess-list');
+    if (!hrSessions.length) {
+      list.innerHTML = '<div style="padding:10px;font-size:12px;color:var(--muted);font-family:var(--mono)">No conversations.</div>';
+      return;
+    }
+    list.innerHTML = hrSessions.map(s => `
+      <div class="c-sess-item ${s.id===hrSessionId?'active':''}" onclick="hrOpenSession(${s.id})" data-id="${s.id}">
+        <div class="c-sess-title">${esc(s.title)}</div>
+        <div class="c-sess-prev">${esc(s.preview)}</div>
+        <div class="c-sess-meta">
+          <span class="c-sess-time">${fmtTime(s.updated_at)}</span>
+        </div>
+        <button class="c-sess-del" onclick="hrDelSession(event,${s.id})">✕</button>
+      </div>
+    `).join('');
+  }
+
+  async function hrNewChat() {
+    try {
+      const res  = await fetch(`${API}/chat/session`, { method:'POST', headers: authH(), body: JSON.stringify({title:'New conversation'}) });
+      const data = await res.json();
+      hrSessionId = data.id;
+      document.getElementById('hr-chat-win').innerHTML = `<div class="c-empty"><div class="c-empty-icon">💬</div><div class="c-empty-title" style="font-size:14px;opacity:.5">Ask your first question</div></div>`;
+      document.getElementById('hr-session-title').textContent = 'New Conversation';
+      document.getElementById('hr-q').focus();
+      await loadHrSessions();
+    } catch { toast('Could not create session','error'); }
+  }
+
+  async function hrOpenSession(id) {
+    hrSessionId = id;
+    const s = hrSessions.find(x=>x.id===id);
+    if (s) document.getElementById('hr-session-title').textContent = s.title;
+    document.querySelectorAll('.c-sess-item').forEach(el => el.classList.toggle('active', parseInt(el.dataset.id)===id));
+
+    try {
+      const res  = await fetch(`${API}/chat/${id}/messages`, { headers: authH() });
+      const msgs = await res.json();
+      const win  = document.getElementById('hr-chat-win');
+      win.innerHTML = '';
+      msgs.forEach(m => { hrAppendUser(m.user_message, m.timestamp); hrAppendAI(m.ai_response, m.timestamp); });
+      if (!msgs.length) win.innerHTML = `<div class="c-empty"><div class="c-empty-icon">💬</div><div class="c-empty-title" style="font-size:14px;opacity:.5">Start chatting</div></div>`;
+      win.scrollTop = win.scrollHeight;
+    } catch { toast('Could not load messages','error'); }
+  }
+
+  async function hrDelSession(e, id) {
+    e.stopPropagation();
+    if (!confirm('Delete this conversation?')) return;
+    await fetch(`${API}/chat/${id}`, { method:'DELETE', headers: authH() });
+    if (hrSessionId===id) { hrSessionId=null; document.getElementById('hr-chat-win').innerHTML=`<div class="c-empty"><div class="c-empty-icon">💬</div><div class="c-empty-title" style="font-size:14px;opacity:.5">Select a conversation</div></div>`; }
+    await loadHrSessions();
+  }
+
+  function hrAppendUser(text, ts=new Date().toISOString()) {
+    document.querySelector('.c-empty')?.remove();
+    const w = document.createElement('div');
+    w.className = 'c-msg user';
+    w.innerHTML = `<div><div class="c-bubble">${esc(text)}</div><div class="c-time" style="text-align:right">${new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div></div><div class="c-avatar" style="background:var(--hr-accent);color:#fff;font-size:17px;">💬</div>`;
+    document.getElementById('hr-chat-win').appendChild(w);
+    document.getElementById('hr-chat-win').scrollTop = 99999;
+  }
+
+  function hrAppendAI(text=null, ts=null) {
+    const w = document.createElement('div');
+    w.className = 'c-msg ai';
+    w.innerHTML = `<div class="c-avatar">AI</div><div><div class="c-bubble" id="hr-ai-live">${text?fmtAI(text):'<span class="cursor"></span>'}</div><div class="c-time" id="hr-ai-time">${ts?new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</div></div>`;
+    document.getElementById('hr-chat-win').appendChild(w);
+    document.getElementById('hr-chat-win').scrollTop = 99999;
+    return w;
+  }
+
+  async function hrSend() {
+    const question = document.getElementById('hr-q').value.trim();
+    if (!question || hrStreaming) return;
+    if (!hrSessionId) await hrNewChat();
+
+    hrStreaming = true;
+    document.getElementById('hr-send-btn').disabled = true;
+    document.getElementById('hr-q').value = '';
+    document.getElementById('hr-q').style.height = 'auto';
+
+    hrAppendUser(question);
+    const wrap   = hrAppendAI();
+    const bubble = wrap.querySelector('#hr-ai-live');
+    const timeEl = wrap.querySelector('#hr-ai-time');
+    let full = '';
+
+    try {
+      const res = await fetch(`${API}/chat/${hrSessionId}`, { method:'POST', headers: authH(), body: JSON.stringify({question}) });
+      if (!res.ok) { const e=await res.json(); throw new Error(e.detail||'Chat failed'); }
+      const reader = res.body.getReader(); const dec = new TextDecoder();
+      while(true) {
+        const {done,value} = await reader.read(); if(done) break;
+        full += dec.decode(value, {stream:true});
+        bubble.innerHTML = esc(full) + '<span class="cursor"></span>';
+        document.getElementById('hr-chat-win').scrollTop = 99999;
+      }
+      bubble.innerHTML = fmtAI(full);
+      timeEl.textContent = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+      await loadHrSessions();
+    } catch(err) {
+      bubble.innerHTML = `<span style="color:var(--danger)">⚠️ ${esc(err.message)}</span>`;
+      toast(err.message,'error');
+    } finally {
+      hrStreaming = false;
+      document.getElementById('hr-send-btn').disabled = false;
+    }
+  }
+
+  document.getElementById('hr-q').addEventListener('input', function() {
+    this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,100)+'px';
+  });
+  document.getElementById('hr-q').addEventListener('keydown', e => {
+    if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); hrSend(); }
+  });
+
+  // ── Utils ──────────────────────────────────────────────────────────
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function fmtAI(t) { return esc(t).replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\*(.*?)\*/g,'<em>$1</em>').replace(/\n{2,}/g,'</p><p>').replace(/\n/g,'<br>').replace(/^/,'<p>').replace(/$/,'</p>'); }
+  function fmtTime(iso) { const d=new Date(iso),now=new Date(),diff=now-d; if(diff<60000)return'just now'; if(diff<3600000)return Math.floor(diff/60000)+'m ago'; if(diff<86400000)return Math.floor(diff/3600000)+'h ago'; return d.toLocaleDateString([],{month:'short',day:'numeric'}); }
+
+  function logout() {
+    localStorage.removeItem('hr_token'); localStorage.removeItem('hr_user');
+    window.location.href = '/app/index.html';
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────
+  loadDocuments();
+  setInterval(loadDocuments, 30000);
+</script>
+</body>
+</html>
