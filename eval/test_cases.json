@@ -1,0 +1,47 @@
+{
+  "_instructions": "Fill in your own Q&A pairs based on your actual HR policy document. The 'expected_answer' is the ground truth — what the correct answer should be.",
+  "test_cases": [
+    {
+      "id": "TC001",
+      "category": "Dress Code",
+      "question": "What is the dress code on Saturday?",
+      "expected_answer": "On Saturday employees can wear smart casuals with matching footwear. On festive occasions ethnic wear is also permitted."
+    },
+    {
+      "id": "TC002",
+      "category": "Dress Code",
+      "question": "What is the dress code on weekdays?",
+      "expected_answer": "On weekdays Monday to Friday employees must wear smart business formals."
+    },
+    {
+      "id": "TC003",
+      "category": "Dress Code",
+      "question": "What about other days dress code?",
+      "expected_answer": "On weekdays smart business formals are required. On Saturday smart casuals are allowed."
+    },
+    {
+      "id": "TC004",
+      "category": "Leave Policy",
+      "question": "How many casual leave days are employees entitled to per year?",
+      "expected_answer": "Employees are entitled to 12 casual leave days per calendar year."
+    },
+    {
+      "id": "TC005",
+      "category": "Leave Policy",
+      "question": "What is the maternity leave policy?",
+      "expected_answer": "Female employees are entitled to maternity leave as per the Maternity Benefit Act."
+    },
+    {
+      "id": "TC006",
+      "category": "Working Hours",
+      "question": "What are the standard working hours?",
+      "expected_answer": "Standard working hours are 9 AM to 6 PM Monday through Saturday."
+    },
+    {
+      "id": "TC007",
+      "category": "Out of Scope",
+      "question": "What is the company stock price?",
+      "expected_answer": "This information is not available in the HR policy documents."
+    }
+  ]
+}

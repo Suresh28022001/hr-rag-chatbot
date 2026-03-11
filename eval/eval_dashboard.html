@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RAG Evaluation Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0e0e0f;--surface:#161618;--panel:#1c1c1f;--border:#2a2a2e;
+  --accent:#e8c547;--accent2:#5b8bf5;--text:#f0ede8;--muted:#7a7870;
+  --danger:#e55c5c;--success:#5ce577;--warn:#f5a623;
+  --radius:14px;--mono:"DM Mono",monospace;--sans:"Syne",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans)}
+body{display:flex;flex-direction:column;min-height:100vh}
+
+/* ── Top bar ── */
+.topbar{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding:20px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  position:sticky;top:0;z-index:100;
+}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.logo-icon{width:36px;height:36px;background:var(--accent);border-radius:10px;
+  display:grid;place-items:center;font-size:18px;flex-shrink:0}
+.logo-text{font-size:18px;font-weight:800;letter-spacing:-0.03em}
+.logo-sub{font-size:11px;color:var(--muted);font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.topbar-right{display:flex;gap:10px;align-items:center}
+
+.btn{padding:9px 18px;border-radius:9px;font-family:var(--sans);font-size:13px;
+  font-weight:700;cursor:pointer;border:none;transition:opacity .15s,transform .1s}
+.btn:hover{opacity:.85}.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:#0e0e0f}
+.btn-secondary{background:var(--panel);color:var(--text);border:1px solid var(--border)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+input[type=file]{display:none}
+
+/* ── Content ── */
+.content{flex:1;padding:32px;max-width:1400px;width:100%;margin:0 auto}
+
+/* ── Summary cards ── */
+.summary-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:32px}
+.summary-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;text-align:center;
+}
+.summary-val{font-size:32px;font-weight:800;font-family:var(--mono);margin-bottom:4px}
+.summary-label{font-size:11px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.summary-card.good .summary-val{color:var(--success)}
+.summary-card.warn .summary-val{color:var(--warn)}
+.summary-card.bad  .summary-val{color:var(--danger)}
+
+/* ── Metric bars ── */
+.metric-grid{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:24px;margin-bottom:32px;
+}
+.metric-grid-title{font-size:13px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.08em;margin-bottom:20px}
+.metric-row{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.metric-name{width:180px;font-size:13px;font-weight:600;flex-shrink:0}
+.metric-bar-wrap{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.metric-bar-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.metric-bar-fill.good{background:var(--success)}
+.metric-bar-fill.warn{background:var(--warn)}
+.metric-bar-fill.bad {background:var(--danger)}
+.metric-score{width:44px;font-size:13px;font-family:var(--mono);text-align:right;color:var(--text)}
+
+/* ── Test case table ── */
+.section-title{font-size:16px;font-weight:700;margin-bottom:16px;
+  display:flex;align-items:center;gap:10px}
+.badge{font-size:11px;font-family:var(--mono);padding:3px 8px;border-radius:5px;font-weight:400}
+.badge-pass{background:rgba(92,229,119,.15);color:var(--success);border:1px solid rgba(92,229,119,.3)}
+.badge-fail{background:rgba(229,92,92,.15);color:var(--danger);border:1px solid rgba(229,92,92,.3)}
+
+.case-list{display:flex;flex-direction:column;gap:12px}
+.case-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  overflow:hidden;cursor:pointer;transition:border-color .15s;
+}
+.case-card:hover{border-color:var(--accent2)}
+.case-card.expanded .case-body{display:block}
+.case-header{
+  display:flex;align-items:center;gap:14px;padding:16px 20px;
+}
+.case-id{font-size:11px;font-family:var(--mono);color:var(--muted);width:50px;flex-shrink:0}
+.case-cat{font-size:11px;font-family:var(--mono);color:var(--accent2);width:100px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.case-question{flex:1;font-size:14px;font-weight:600}
+.case-score{font-size:18px;font-weight:800;font-family:var(--mono);margin-left:auto;flex-shrink:0}
+.case-score.good{color:var(--success)}.case-score.warn{color:var(--warn)}.case-score.bad{color:var(--danger)}
+.case-chevron{color:var(--muted);font-size:12px;transition:transform .2s;margin-left:8px}
+.case-card.expanded .case-chevron{transform:rotate(180deg)}
+
+.case-body{display:none;border-top:1px solid var(--border);padding:20px}
+.qa-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.qa-box{background:var(--panel);border-radius:10px;padding:14px}
+.qa-label{font-size:10px;font-family:var(--mono);color:var(--muted);
+  text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.qa-text{font-size:13px;line-height:1.6}
+.qa-expected .qa-label{color:var(--success)}.qa-got .qa-label{color:var(--accent2)}
+
+.mini-metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:16px}
+.mini-metric{background:var(--panel);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.mini-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.mini-dot.good{background:var(--success)}.mini-dot.warn{background:var(--warn)}.mini-dot.bad{background:var(--danger)}
+.mini-mname{font-size:12px;flex:1}.mini-mscore{font-size:12px;font-family:var(--mono);font-weight:700}
+.mini-expl{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:3px}
+
+.chunks-title{font-size:11px;font-family:var(--mono);color:var(--muted);
+  text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.chunk-item{background:var(--panel);border-radius:8px;padding:10px 14px;
+  margin-bottom:6px;border-left:3px solid transparent}
+.chunk-item.dist-high{border-color:var(--success)}.chunk-item.dist-med{border-color:var(--warn)}.chunk-item.dist-low{border-color:var(--danger)}
+.chunk-meta{font-size:10px;font-family:var(--mono);color:var(--muted);margin-bottom:4px}
+.chunk-text{font-size:12px;line-height:1.5;color:var(--text)}
+
+/* ── Empty state ── */
+.empty-state{
+  text-align:center;padding:80px 32px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+}
+.empty-icon{font-size:48px;margin-bottom:16px}
+.empty-title{font-size:20px;font-weight:700;margin-bottom:8px}
+.empty-sub{font-size:14px;color:var(--muted);max-width:420px;margin:0 auto 24px;line-height:1.6}
+
+/* ── Live eval panel ── */
+.live-panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:24px;margin-bottom:32px;
+}
+.live-panel-title{font-size:13px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px}
+.live-row{display:flex;gap:10px;margin-bottom:10px}
+.live-input{
+  flex:1;background:var(--panel);border:1px solid var(--border);border-radius:8px;
+  padding:10px 14px;color:var(--text);font-family:var(--sans);font-size:14px;outline:none;
+  transition:border-color .15s;
+}
+.live-input:focus{border-color:var(--accent2)}
+.live-result{background:var(--panel);border-radius:10px;padding:16px;margin-top:12px;display:none}
+
+/* ── Toast ── */
+#toasts{position:fixed;bottom:24px;right:24px;z-index:999;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;font-size:13px;max-width:320px;animation:slideIn .2s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-icon">📊</div>
+    <div>
+      <div class="logo-text">RAG Evaluator</div>
+      <div class="logo-sub">HR Policy Chatbot</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="timestamp-label" style="font-size:11px;font-family:var(--mono);color:var(--muted)"></span>
+    <label class="btn btn-secondary" style="display:inline-flex;align-items:center;gap:6px">
+      📂 Load Results
+      <input type="file" id="file-input" accept=".json"/>
+    </label>
+    <button class="btn btn-primary" id="run-live-btn">⚡ Live Eval</button>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- Live single-question eval -->
+  <div class="live-panel" id="live-panel" style="display:none">
+    <div class="live-panel-title">⚡ Live Single-Question Evaluation</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <input class="live-input" id="live-q" placeholder="Question to test…"/>
+      <input class="live-input" id="live-expected" placeholder="Expected answer (ground truth)…"/>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <input class="live-input" id="live-token" placeholder="Bearer token (from login)…" style="max-width:340px"/>
+      <button class="btn btn-primary" id="live-run-btn">Run Evaluation</button>
+      <button class="btn btn-secondary" id="live-close-btn">✕ Close</button>
+    </div>
+    <div class="live-result" id="live-result"></div>
+  </div>
+
+  <!-- Main content — shown after loading results -->
+  <div id="main-content" style="display:none">
+
+    <!-- Summary cards -->
+    <div class="summary-row" id="summary-row"></div>
+
+    <!-- Average metric bars -->
+    <div class="metric-grid">
+      <div class="metric-grid-title">Average Metric Scores</div>
+      <div id="metric-bars"></div>
+    </div>
+
+    <!-- Per-test-case results -->
+    <div class="section-title">
+      Test Cases
+      <span id="pass-badge" class="badge badge-pass"></span>
+      <span id="fail-badge" class="badge badge-fail"></span>
+    </div>
+    <div class="case-list" id="case-list"></div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="empty-state">
+    <div class="empty-icon">🧪</div>
+    <div class="empty-title">No evaluation results yet</div>
+    <div class="empty-sub">
+      Run the evaluation script to generate results, then load the JSON file here.
+      <br><br>
+      <code style="font-family:var(--mono);font-size:12px;background:var(--panel);padding:6px 12px;border-radius:6px">
+        python run_eval.py --save
+      </code>
+    </div>
+    <button class="btn btn-primary" id="empty-live-btn" style="margin-top:8px">⚡ Or run a live evaluation</button>
+  </div>
+
+</div>
+<div id="toasts"></div>
+
+<script>
+let evalData = null;
+
+// ── File load ──────────────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      evalData = JSON.parse(ev.target.result);
+      renderDashboard(evalData);
+      toast('Results loaded: ' + file.name, 'success');
+    } catch {
+      toast('Invalid JSON file.', 'error');
+    }
+  };
+  reader.readAsText(file);
+});
+
+// ── Render dashboard ───────────────────────────────────────────────────────
+function renderDashboard(data) {
+  document.getElementById('empty-state').style.display   = 'none';
+  document.getElementById('main-content').style.display  = 'block';
+
+  const results = data.results || [];
+  const ts = data.timestamp ? new Date(data.timestamp).toLocaleString() : '';
+  document.getElementById('timestamp-label').textContent = ts ? `Last run: ${ts}` : '';
+
+  // ── Summary cards ────────────────────────────────────────────────────────
+  const passRate = results.length ? Math.round(100 * data.passed / data.total) : 0;
+  const grade    = data.avg_rag_score >= 0.7 ? 'good' : data.avg_rag_score >= 0.5 ? 'warn' : 'bad';
+  document.getElementById('summary-row').innerHTML = `
+    <div class="summary-card ${grade}">
+      <div class="summary-val">${(data.avg_rag_score * 100).toFixed(1)}%</div>
+      <div class="summary-label">Overall RAG Score</div>
+    </div>
+    <div class="summary-card ${passRate >= 70 ? 'good' : passRate >= 50 ? 'warn' : 'bad'}">
+      <div class="summary-val">${passRate}%</div>
+      <div class="summary-label">Pass Rate</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val" style="color:var(--success)">${data.passed}</div>
+      <div class="summary-label">Passed</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val" style="color:var(--danger)">${data.total - data.passed}</div>
+      <div class="summary-label">Failed</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val" style="color:var(--accent2)">${data.total}</div>
+      <div class="summary-label">Total Cases</div>
+    </div>
+  `;
+
+  // ── Metric averages ───────────────────────────────────────────────────────
+  const metricTotals = {};
+  for (const r of results) {
+    for (const m of (r.metrics || [])) {
+      if (!metricTotals[m.name]) metricTotals[m.name] = [];
+      metricTotals[m.name].push(m.score);
+    }
+  }
+  const barsHtml = Object.entries(metricTotals).map(([name, scores]) => {
+    const avg   = scores.reduce((a,b) => a+b, 0) / scores.length;
+    const cls   = avg >= 0.7 ? 'good' : avg >= 0.4 ? 'warn' : 'bad';
+    const pct   = (avg * 100).toFixed(1);
+    return `
+      <div class="metric-row">
+        <div class="metric-name">${name}</div>
+        <div class="metric-bar-wrap">
+          <div class="metric-bar-fill ${cls}" style="width:${avg*100}%"></div>
+        </div>
+        <div class="metric-score">${pct}%</div>
+      </div>`;
+  }).join('');
+  document.getElementById('metric-bars').innerHTML = barsHtml;
+
+  // ── Pass / fail badges ────────────────────────────────────────────────────
+  document.getElementById('pass-badge').textContent = `${data.passed} passed`;
+  document.getElementById('fail-badge').textContent = `${data.total - data.passed} failed`;
+
+  // ── Per-case cards ────────────────────────────────────────────────────────
+  document.getElementById('case-list').innerHTML = results.map((r, i) => {
+    const scoreCls = r.rag_score >= 0.7 ? 'good' : r.rag_score >= 0.5 ? 'warn' : 'bad';
+    const passIcon = r.passed ? '✅' : '❌';
+
+    const miniMetrics = (r.metrics || []).map(m => {
+      const cls = m.score >= 0.7 ? 'good' : m.score >= 0.4 ? 'warn' : 'bad';
+      return `<div class="mini-metric">
+        <div class="mini-dot ${cls}"></div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between">
+            <span class="mini-mname">${m.name}</span>
+            <span class="mini-mscore ${cls}">${(m.score*100).toFixed(0)}%</span>
+          </div>
+          <div class="mini-expl">${m.explanation}</div>
+        </div>
+      </div>`;
+    }).join('');
+
+    const chunks = (r.retrieved_chunks || []).map((c, ci) => {
+      const dist = (r.chunk_distances || [])[ci] ?? 0;
+      const src  = (r.chunk_sources   || [])[ci] ?? '?';
+      const dcls = dist < 0.25 ? 'dist-high' : dist < 0.45 ? 'dist-med' : 'dist-low';
+      const rel  = dist < 0.25 ? '🟢 High' : dist < 0.45 ? '🟡 Med' : '🔴 Low';
+      return `<div class="chunk-item ${dcls}">
+        <div class="chunk-meta">${rel} relevance · dist=${dist.toFixed(4)} · ${esc(src)}</div>
+        <div class="chunk-text">${esc(c.substring(0,200))}${c.length>200?'…':''}</div>
+      </div>`;
+    }).join('');
+
+    return `
+    <div class="case-card" onclick="toggleCase(this)">
+      <div class="case-header">
+        <div class="case-id">TC${String(i+1).padStart(3,'0')}</div>
+        <div class="case-cat">${esc(r.category || '')}</div>
+        <div class="case-question">${esc(r.question)}</div>
+        <span class="badge ${r.passed ? 'badge-pass':'badge-fail'}">${passIcon} ${r.passed?'PASS':'FAIL'}</span>
+        <div class="case-score ${scoreCls}">${(r.rag_score*100).toFixed(0)}%</div>
+        <div class="case-chevron">▼</div>
+      </div>
+      <div class="case-body">
+        <div class="qa-row">
+          <div class="qa-box qa-expected">
+            <div class="qa-label">✅ Expected Answer</div>
+            <div class="qa-text">${esc(r.expected_answer)}</div>
+          </div>
+          <div class="qa-box qa-got">
+            <div class="qa-label">🤖 Generated Answer</div>
+            <div class="qa-text">${esc(r.generated_answer)}</div>
+          </div>
+        </div>
+        <div class="mini-metrics">${miniMetrics}</div>
+        ${chunks ? `<div class="chunks-title">📚 Retrieved Chunks</div>${chunks}` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCase(el) {
+  el.classList.toggle('expanded');
+}
+
+// ── Live evaluation ────────────────────────────────────────────────────────
+document.getElementById('run-live-btn').addEventListener('click', () => {
+  document.getElementById('live-panel').style.display = 'block';
+  document.getElementById('empty-state').style.display = 'none';
+});
+document.getElementById('empty-live-btn').addEventListener('click', () => {
+  document.getElementById('live-panel').style.display = 'block';
+  document.getElementById('empty-state').style.display = 'none';
+});
+document.getElementById('live-close-btn').addEventListener('click', () => {
+  document.getElementById('live-panel').style.display = 'none';
+});
+
+document.getElementById('live-run-btn').addEventListener('click', async () => {
+  const q        = document.getElementById('live-q').value.trim();
+  const expected = document.getElementById('live-expected').value.trim();
+  const token    = document.getElementById('live-token').value.trim();
+
+  if (!q || !expected) { toast('Fill in question and expected answer.', 'error'); return; }
+  if (!token)          { toast('Paste your bearer token.', 'error'); return; }
+
+  const btn = document.getElementById('live-run-btn');
+  btn.disabled = true; btn.textContent = 'Running…';
+  const result = document.getElementById('live-result');
+  result.style.display = 'none';
+
+  try {
+    const res = await fetch('http://127.0.0.1:8000/evaluate/score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ question: q, expected_answer: expected, top_k: 5 }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    const scoreCls = data.rag_score >= 0.7 ? 'good' : data.rag_score >= 0.5 ? 'warn' : 'bad';
+    const icon     = data.passed ? '✅ PASS' : '❌ FAIL';
+
+    const metricsHtml = (data.metrics || []).map(m => {
+      const cls = m.score >= 0.7 ? 'good' : m.score >= 0.4 ? 'warn' : 'bad';
+      const bar = `<div style="flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${m.score*100}%;background:var(--${cls==='good'?'success':cls==='warn'?'warn':'danger'});border-radius:3px"></div></div>`;
+      return `<div class="mini-metric">
+        <div class="mini-dot ${cls}"></div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span class="mini-mname">${m.name}</span>
+            ${bar}
+            <span class="mini-mscore" style="color:var(--${cls==='good'?'success':cls==='warn'?'warn':'danger'})">${(m.score*100).toFixed(0)}%</span>
+          </div>
+          <div class="mini-expl">${esc(m.explanation)}</div>
+        </div>
+      </div>`;
+    }).join('');
+
+    result.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <span style="font-size:20px;font-weight:800;font-family:var(--mono)" class="case-score ${scoreCls}">${(data.rag_score*100).toFixed(1)}%</span>
+        <span style="font-size:14px;font-weight:700">${icon}</span>
+      </div>
+      <div class="qa-row" style="margin-bottom:16px">
+        <div class="qa-box qa-expected"><div class="qa-label">✅ Expected</div><div class="qa-text">${esc(expected)}</div></div>
+        <div class="qa-box qa-got"><div class="qa-label">🤖 Generated</div><div class="qa-text">${esc(data.generated_answer)}</div></div>
+      </div>
+      <div class="mini-metrics">${metricsHtml}</div>
+    `;
+    result.style.display = 'block';
+    toast(`RAG Score: ${(data.rag_score*100).toFixed(1)}% — ${data.passed?'PASS':'FAIL'}`,
+          data.passed ? 'success' : 'error');
+  } catch(e) {
+    toast('Error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Run Evaluation';
+  }
+});
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function esc(s='') {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                  .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+}
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  const icon = type==='success'?'✅':type==='error'?'❌':'ℹ️';
+  el.innerHTML = `${icon} ${msg}`;
+  el.style.borderColor = type==='success'?'var(--success)':type==='error'?'var(--danger)':'var(--border)';
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+</script>
+</body>
+</html>
